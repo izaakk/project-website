@@ -15,11 +15,11 @@ breadcrumbs:
       url: '/community/members/isaac-gonzalez.html'
 github: izaakk
 linkedin: NEEDS-YOU-linkedin-profile-name-or-delete-this-line
-job_title_and_company: 'NEEDS-YOU job title, Intel'
+job_title_and_company: 'Software engineer at Intel'
 personas:
   - author
 permalink: '/community/members/isaac-gonzalez.html'
 redirect_from: '/authors/izaakk/'
 ---
 
-**Isaac Gonzalez** is a NEEDS-YOU-job-title at Intel, where he works on vector search performance in OpenSearch. He contributed the k-NN sandbox for experimental engines and the Intel SVS engine integration.
+**Isaac Gonzalez** is a software engineer at Intel, where he has spent nearly 15 years optimizing software for Intel hardware. His current work centers on vector search performance in OpenSearch on Intel platforms.
