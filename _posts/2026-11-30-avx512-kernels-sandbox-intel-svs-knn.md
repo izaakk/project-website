@@ -81,7 +81,7 @@ A pure-Java fixture engine under `sandbox/common` exercises all three contracts 
 
 The bottleneck is memory, not arithmetic, and compression shrinks what every hop of a graph search has to read. The LeanVec 4×8 configuration we benchmark walks the graph on 4-bit vectors with a quarter of the dimensions (192 instead of 768 on Cohere) and reranks the surviving candidates against an 8-bit copy of the full vector kept in the same index (`primary_bits` and `residual_bits` in the index mapping). Neither step reads a float32 vector.
 
-LVQ and LeanVec are available on Intel CPUs only; the Vamana graph itself, with the `flat` and `sq` encoders, is not tied to Intel.
+LVQ and LeanVec are available on Intel CPUs only; the Vamana graph itself, with the `flat` and `sq` encoders, is not limited to Intel CPUs.
 
 SVS is a sandbox tenant, so no released OpenSearch distribution contains it yet. Every SVS number below comes from the public `3.9.0.0` tag, built from source with `-Pknn.sandbox.enabled=true` on a snapshot core.
 
