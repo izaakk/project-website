@@ -52,7 +52,7 @@ To make this practical at runtime, we introduced hardware-tailored kernel paths 
 
 To see how that translates to full searches, we ran Cohere-10M using cosine similarity (`m=16`, `ef_construction=256`) over multiple test iterations:
 
-| `ef_search` | Quantization | Average QPS | Recall@10 |
+| `ef_search` | Quantization | Average QPS | Recall@100 |
 |---|---|---|---|
 | 256 | None (FP32) | 4,679.4 ± 36.1 | 0.9390 |
 | 256 | FP16 | 5,177.7 ± 65.3 | 0.9392 |
@@ -87,7 +87,7 @@ SVS is a sandbox tenant, so no released OpenSearch distribution contains it yet.
 
 ## Measuring SVS against HNSW at matched recall
 
-Throughput is not comparable without matched recall, so we fix recall first: both engines are tuned to recall@100 = 0.95 ± 0.005 (k=100, not comparable with the recall@10 kernel numbers above) against brute-force ground truth, on indexes merged to one segment per shard. The cluster is two `r8i.4xlarge` data nodes (16 vCPU, 128 GiB, Intel Xeon 6; 32 GiB heap) driven by one `m7i.16xlarge` OpenSearch Benchmark client. A second run agreed with every throughput number within 2.5%.
+Throughput is not comparable without matched recall, so we fix recall first: both engines are tuned to recall@100 = 0.95 ± 0.005 (k=100) against brute-force ground truth, on indexes merged to one segment per shard. The cluster is two `r8i.4xlarge` data nodes (16 vCPU, 128 GiB, Intel Xeon 6; 32 GiB heap) driven by one `m7i.16xlarge` OpenSearch Benchmark client. A second run agreed with every throughput number within 2.5%.
 
 | Engine | Build parameters | Query knob at recall 0.95 (Cohere / BioASQ / OpenAI) |
 |---|---|---|
