@@ -12,20 +12,20 @@ categories:
   - technical-posts
 meta_keywords: OpenSearch k-NN, vector search performance, Intel AVX-512, FP16 vector search, BF16 scalar quantization, cosine similarity SIMD, Intel SVS, Scalable Vector Search, Vamana, LeanVec, LVQ, HNSW, k-NN sandbox
 meta_description: Learn how AVX-512 kernels speed up cosine similarity and add BF16 scalar quantization in OpenSearch k-NN, and how Intel SVS, the first engine in the new k-NN sandbox, compares with Faiss HNSW at matched recall.
-excerpt: "OpenSearch k-NN gets native AVX-512 cosine scoring, BF16 scalar quantization, and a new sandbox for experimental engines. Its first tenant, Intel SVS, delivered 1.5x to 2.6x the query throughput of Faiss HNSW with FP16 at matched recall while using 37% to 40% less graph memory."
+excerpt: "OpenSearch k-NN gets native AVX-512 cosine scoring, BF16 scalar quantization, and a new sandbox for experimental engines. Its first tenant, Intel SVS, delivered 1.5× to 2.6× the query throughput of Faiss HNSW with FP16 at matched recall while using 37% to 40% less graph memory."
 ---
 
 Every vector search query repeats one operation over and over: comparing the query with a stored vector. The faster that comparison runs, the more queries the same hardware can serve. On modern CPUs it can lose speed in two ways. The processor can do the math faster than memory can deliver the vectors, so it waits; and for some distance metrics and data types, the comparison doesn't use the processor's fastest instructions.
 
-We tackled the second issue with two pull requests, available in OpenSearch 3.9 and later, focused on the plugin’s native, memory-optimized scoring engine—the C++ SIMD layer responsible for comparing queries against millions of quantized and half-precision vectors. The first brings first-class SIMD support to cosine similarity. The second expands our Faiss-backed storage options with BFloat16 (BF16) scalar quantization, introducing a distinct throughput-versus-recall trade-off.
+We tackled the second issue with two pull requests, available in OpenSearch 3.9 and later, focused on the plugin's native, memory-optimized scoring engine—the C++ SIMD layer responsible for comparing queries against millions of quantized and half-precision vectors. The first brings first-class SIMD support to cosine similarity. The second expands our Faiss-backed storage options with BFloat16 (BF16) scalar quantization, introducing a distinct throughput-versus-recall trade-off.
 
 Kernel-level tuning is only half of this story. Both halves pull on the same thread: getting more queries per second out of the same AVX-512 cores. The first half tightens the kernels we already ship. The second half opens the door to engines designed around compression from the start: the k-NN repository now has a sandbox, an in-tree home for experimental engines that get real CI and real reviews without touching what a default build ships. Its first tenant is Intel SVS (Scalable Vector Search), a single-layer graph engine with compression built in. At matched recall on three 5–10-million-vector datasets, SVS delivered **1.5× to 2.6× the query throughput of Faiss HNSW with FP16 while using 37% to 40% less graph memory**.
 
 ## Bringing native SIMD execution to cosine similarity
 
-Cosine similarity is one of the most widely used metrics in vector search, but in the plugin’s memory-optimized scoring engine, it had long been treated as an afterthought.
+Cosine similarity is one of the most widely used metrics in vector search, but in the plugin's memory-optimized scoring engine, it had long been treated as an afterthought.
 
-If you used scalar-quantized (SQ) vectors, the SIMD scorer ran dot products in vector registers, but the final score adjustment—`(1 + dot) / 2`—had to happen downstream in a separate post-processing step outside the kernel. FP16 was in an even worse spot: cosine bypassed SIMD kernels entirely and dropped straight into Lucene’s scalar delegate, leaving 512-bit vector units completely untouched. Neither representation enjoyed a clean, native cosine execution path.
+If you used scalar-quantized (SQ) vectors, the SIMD scorer ran dot products in vector registers, but the final score adjustment—`(1 + dot) / 2`—had to happen downstream in a separate post-processing step outside the kernel. FP16 was in an even worse spot: cosine bypassed SIMD kernels entirely and dropped straight into Lucene's scalar delegate, leaving 512-bit vector units completely untouched. Neither representation enjoyed a clean, native cosine execution path.
 
 [PR #3386](https://github.com/opensearch-project/k-NN/pull/3386) resolved this disparity by introducing dedicated `FP16_COSINE` and `SQ_COSINE` similarity types that fold the `(1 + dot) / 2` transformation directly into the SIMD kernel. Callers receive finished `[0, 1]` scores immediately without supplementary memory passes or post-processing loops.
 
@@ -46,7 +46,7 @@ While tuning existing kernels delivers reliable wins, storage footprint is often
 
 FP16 reserves 10 bits for mantissa precision and only 5 bits for its exponent. When embeddings exhibit wide variance or pronounced outliers, values can easily exceed that narrow dynamic range, requiring clipping strategies that introduce distortion. On top of that, the AVX-512 scoring path suffered from excessive heap allocations—re-creating query buffers dynamically on every call, which translated to around a million transient allocations every second under production load.
 
-With [PR #3190](https://github.com/opensearch-project/k-NN/pull/3190), we registered `bf16` as a first-class Faiss SQ encoder. BFloat16 takes an alternate approach to 16 bits: it mirrors FP32’s 8-bit exponent and reduces the mantissa to 7 bits. Because it shares the exact dynamic range of single-precision floats, BF16 eliminates clipping concerns entirely (in fact, the encoder explicitly forbids `clip=true`).
+With [PR #3190](https://github.com/opensearch-project/k-NN/pull/3190), we registered `bf16` as a first-class Faiss SQ encoder. BFloat16 takes an alternate approach to 16 bits: it mirrors FP32's 8-bit exponent and reduces the mantissa to 7 bits. Because it shares the exact dynamic range of single-precision floats, BF16 eliminates clipping concerns entirely (in fact, the encoder explicitly forbids `clip=true`).
 
 To make this practical at runtime, we introduced hardware-tailored kernel paths and replaced the dynamic query allocations with a reusable, page-aligned buffer. On processors supporting AVX-512 BF16 (such as Intel Sapphire Rapids), inner products take advantage of native dot-product instructions (`_mm512_dpbf16_ps`). On processors with baseline AVX-512 support without BF16 extensions, vectors are widened to FP32 during compute. (L2 distance similarly unpacks to FP32 across architectures, as modern x86 lacks a dedicated BF16 subtraction instruction.) In isolated microbenchmarks, the native AVX-512 BF16 inner product path outpaced the generic AVX-512 fallback route by up to **45%**.
 
@@ -94,7 +94,7 @@ Throughput is not comparable without matched recall, so we fix recall first: bot
 | HNSW-FP16 | Faiss HNSW, `m=32`, `ef_construction=100`, SQ fp16 encoder | `ef_search` 256/480/96 |
 | SVS LeanVec | `svs_vamana`, degree 64, `construction_window_size=100`, LeanVec 4×8 at D/4 | `search_window_size` 144/448/80 (buffer 1.5× the window) |
 
-![Bar charts comparing SVS LeanVec with HNSW-FP16 at recall@100 of 0.95: throughput is 2.6x, 1.6x, and 1.5x higher and graph memory per node is 37%, 38%, and 40% lower on the Cohere 768D, BioASQ 1024D, and OpenAI 1536D datasets](/assets/media/blog-images/2026-11-30-avx512-kernels-sandbox-intel-svs-knn/svs-vs-hnsw-matched-recall.png){:class="img-centered"}
+![Bar charts comparing SVS LeanVec with HNSW-FP16 at recall@100 of 0.95: throughput is 2.6×, 1.6×, and 1.5× higher and graph memory per node is 37%, 38%, and 40% lower on the Cohere 768D, BioASQ 1024D, and OpenAI 1536D datasets](/assets/media/blog-images/2026-11-30-avx512-kernels-sandbox-intel-svs-knn/svs-vs-hnsw-matched-recall.png){:class="img-centered"}
 
 *Figure 1: Both engines calibrated to recall@100 = 0.95 ± 0.005 on force-merged indexes, two r8i.4xlarge data nodes. Labels above each pair: SVS ÷ HNSW throughput (left) and graph-memory change (right).*
 
