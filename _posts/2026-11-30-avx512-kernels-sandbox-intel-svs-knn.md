@@ -125,7 +125,7 @@ On Cohere the lead grows with recall up to 0.98, because HNSW walks full-dimensi
 
 At recall 0.98, HNSW-FP16 has fallen below 1,300 QPS while SVS still serves over 5,000; at 0.99 both engines slow and SVS keeps a 3.4× lead in throughput and 5.4× per GiB. SVS graph memory stayed flat through the query phase on every configuration: no full-precision vectors are read at query time.
 
-This post covers search. Indexing throughput, build time and the memory a merge needs are a story of their own; we have measured them and will publish them separately.
+This post covers search. Indexing throughput, build time, and the memory a merge needs are a story of their own; we have measured them and will publish them separately.
 
 ## Practical takeaways
 
