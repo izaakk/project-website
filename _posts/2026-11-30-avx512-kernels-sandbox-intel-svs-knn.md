@@ -112,7 +112,7 @@ At the 0.95 operating point:
 | BioASQ 1024D, 10M | 84.7 / 151.5 | 52.3 / 84.6 |
 | OpenAI 1536D, 5M | 38.6 / 86.7 | 19.5 / 86.6 |
 
-At identical recall, SVS LeanVec delivered **1.5× to 2.6× the throughput of HNSW-FP16 with 37% to 40% less graph memory**, with p50 latency cut by 38% to 69% on every dataset and p99 cut by 42% on Cohere and 44% on BioASQ (equal on OpenAI). Divide throughput by graph memory per node and SVS served 2.5× to 4× as many queries per GiB as HNSW-FP16 at recall 0.95 (672 vs 166 on Cohere).
+At matched recall, SVS LeanVec delivered **1.5× to 2.6× the throughput of HNSW-FP16 with 37% to 40% less graph memory**, with p50 latency cut by 38% to 69% on every dataset and p99 cut by 42% on Cohere and 44% on BioASQ (equal on OpenAI). Divide throughput by graph memory per node and SVS served 2.5× to 4× as many queries per GiB as HNSW-FP16 at recall 0.95 (672 vs 166 on Cohere).
 
 On Cohere the lead grows with recall up to 0.98, because HNSW walks full-dimension FP16 vectors while SVS walks 4-bit reduced vectors and reranks from the 8-bit copy it already holds:
 
