@@ -36,7 +36,7 @@ Evaluating Cohere-10M highlights the contrasting starting points of each format:
 | Path | Before | After | Throughput delta | Latency delta |
 |---|---|---|---|---|
 | FP16 cosine | 299.72 QPS | 329.87 QPS | +10.06% (min QPS +15.61%) | p50: -7.83%, p99: -10.89% |
-| SQ 32x cosine | 131.45 QPS | 133.09 QPS | +1.24% | p99.9: -4.68% |
+| SQ 32x cosine | 131.45 QPS | 133.09 QPS | +1.25% | p99.9: -4.68% |
 
 The asymmetry reflects the architectural shift. FP16 jumped by over 10% in average QPS and nearly 16% in minimum QPS because it graduated from an unaccelerated fallback to a true 512-bit SIMD implementation. In contrast, SQ cosine was already executing its dot product in SIMD; moving a single scalar formula inside the kernel yielded a tidy code cleanup, but only minor throughput movement.
 
