@@ -14,7 +14,6 @@ breadcrumbs:
     - title: 'Isaac Gonzalez&apos;s Profile'
       url: '/community/members/isaac-gonzalez.html'
 github: izaakk
-linkedin: NEEDS-YOU-linkedin-profile-name-or-delete-this-line
 job_title_and_company: 'Software engineer at Intel'
 personas:
   - author
