@@ -11,36 +11,15 @@ has_science_table: true
 categories:
   - technical-posts
 meta_keywords: OpenSearch k-NN, vector search performance, Intel AVX-512, FP16 vector search, BF16 scalar quantization, cosine similarity SIMD, Intel SVS, Scalable Vector Search, Vamana, LeanVec, LVQ, HNSW, k-NN sandbox
-meta_description: Learn how AVX-512 kernel optimizations speed up FP16, cosine, and BF16 vector search in OpenSearch k-NN, and how Intel SVS, the first engine in the new k-NN sandbox, compares with Faiss HNSW at matched recall.
-excerpt: "OpenSearch k-NN gets faster AVX-512 scoring kernels for FP16, cosine similarity, and BF16 vectors, plus a new sandbox for experimental engines. Its first tenant, Intel SVS, delivered 1.5x to 2.6x the query throughput of Faiss HNSW with FP16 at matched recall while using 37% to 40% less graph memory."
+meta_description: Learn how AVX-512 kernels speed up cosine similarity and add BF16 scalar quantization in OpenSearch k-NN, and how Intel SVS, the first engine in the new k-NN sandbox, compares with Faiss HNSW at matched recall.
+excerpt: "OpenSearch k-NN gets native AVX-512 cosine scoring, BF16 scalar quantization, and a new sandbox for experimental engines. Its first tenant, Intel SVS, delivered 1.5x to 2.6x the query throughput of Faiss HNSW with FP16 at matched recall while using 37% to 40% less graph memory."
 ---
 
 Every vector search query repeats one operation over and over: comparing the query with a stored vector. The faster that comparison runs, the more queries the same hardware can serve. On modern CPUs it can lose speed in two ways. The processor can do the math faster than memory can deliver the vectors, so it waits; and for some distance metrics and data types, the comparison doesn't use the processor's fastest instructions.
 
-Over recent releases of OpenSearch k-NN, we tackled these issues across three pull requests focused on the plugin’s native, memory-optimized scoring engine—the C++ SIMD layer responsible for comparing queries against millions of quantized and half-precision vectors. Two of these changes refine hot scoring loops directly by restructuring memory prefetching and bringing first-class SIMD support to cosine similarity. The third expands our FAISS-backed storage options with BFloat16 (BF16) scalar quantization, introducing a distinct throughput-versus-recall trade-off.
+In OpenSearch 3.9, we tackled the second issue with two pull requests focused on the plugin’s native, memory-optimized scoring engine—the C++ SIMD layer responsible for comparing queries against millions of quantized and half-precision vectors. The first brings first-class SIMD support to cosine similarity. The second expands our FAISS-backed storage options with BFloat16 (BF16) scalar quantization, introducing a distinct throughput-versus-recall trade-off.
 
 Kernel-level tuning is only half of this story. Both halves pull on the same thread: getting more queries per second out of the same AVX-512 cores. The first half tightens the kernels we already ship. The second half opens the door to engines designed around compression from the start: the k-NN repository now has a sandbox, an in-tree home for experimental engines that get real CI and real reviews without touching what a default build ships. Its first tenant is Intel SVS (Scalable Vector Search), a single-layer graph engine with compression built in. At matched recall on three 5–10-million-vector datasets, SVS delivered **1.5× to 2.6× the query throughput of FAISS HNSW with FP16 while using 37% to 40% less graph memory**.
-
-## Decoupling prefetch from compute in FP16 bulk scoring
-
-In OpenSearch k-NN, vector queries don’t score candidates one by one through high-level function calls. When exploring graph neighborhoods or evaluating candidate pools within an index segment, the engine relies on **bulk scoring**: it passes the query vector alongside a batch of candidate vector memory pointers directly into low-level SIMD kernels.
-
-Inside these kernels, the query vector is loaded into CPU vector registers, and the code loops over the candidate vectors stored in memory. For each candidate, it executes vectorized fused multiply-adds (FMAs)—calculating dot products for Maximum Inner Product (MaxIP) or accumulated squared differences for L2 distance. On processors supporting AVX-512 FP16, each 512-bit register holds 32 dimensions simultaneously, allowing the CPU to chew through high-dimensional vector math in just a handful of cycles.
-
-In the earlier implementation, this scoring loop processed candidates sequentially. On every single iteration, the loop would: 1. Recalculate a tail mask to handle any trailing dimensions that didn’t align evenly with the 512-bit register boundary. 2. Issue an explicit CPU cache hint (`_mm_prefetch`) for the vector payload. 3. Immediately run the FMA instructions to accumulate the similarity score.
-
-While intuitive, this structure created a severe hardware bottleneck on modern platforms like Intel Sapphire Rapids. Modern FMA pipelines execute FP16 math so rapidly that arithmetic stopped being the gating factor. Instead, issuing a prefetch inside the loop right beside the compute instructions gave the memory subsystem virtually no lead time: by the time the FMA instructions requested the vector data, the cache lines hadn’t arrived yet from RAM or L2. The execution units stalled waiting on memory buses, flipping the loop from compute-bound to memory-bound, while repeatedly regenerating the tail mask added pointless overhead.
-
-In [PR #3341](https://github.com/opensearch-project/k-NN/pull/3341), we stepped back and separated data prefetching from computation. Rather than fetching vector-by-vector in lockstep with the math, the scoring engine now buffers pointers for up to 64 vectors at a time (`kMaxChunk`). Right before entering the calculation loop, it issues a coordinated sweep of `_mm_prefetch(_MM_HINT_T0)` across the entire batch, giving cache lines enough time to land in L1 before the FMA units demand them. Inside the compute loop, a `scoreBatch()` helper processes groups of 8 vectors strictly in registers to minimize register pressure, letting scalar helpers handle whatever remains. As a bonus, folding the SIMD body and tail mask into a single shared path for both MaxIP and L2 trimmed roughly 68 lines of duplicated code.
-
-The impact on Cohere-10M was immediate, showing up not just in average throughput but in a dramatic reduction in tail latency:
-
-| Metric | Before | After | Throughput delta | Latency delta |
-|---|---|---|---|---|
-| MaxIP | 248.93 QPS | 269.96 QPS | +8.45% (min QPS +14.34%) | p50: -7.54%, p99.9: -14.86% |
-| L2 | 260.01 QPS | 294.44 QPS | +13.24% | p50: -14.88%, p99: -23.13% |
-
-Slashing p99 and p99.9 latencies by 15% to 23% is the classic fingerprint of curing memory stalls. When CPUs stop starving for data, the slowest queries in the tail—the ones hit hardest by cache misses—reap the biggest rewards.
 
 ## Bringing native SIMD execution to cosine similarity
 
@@ -150,7 +129,7 @@ This post covers search. Indexing throughput, build time and the memory a merge 
 
 ## Practical takeaways
 
-- **If you already use FP16 vectors:** You get faster bulk MaxIP and L2 scoring along with lower tail latency out of the box, plus a ~10% throughput boost on cosine similarity if your processor supports AVX-512 FP16.
+- **If you already use FP16 vectors:** You get a ~10% throughput boost on cosine similarity if your processor supports AVX-512 FP16.
 - **When evaluating FP16 vs. BF16:** BF16 is not an automatic replacement for FP16, but rather a specialized tool. If your vectors span broad dynamic ranges or your deployment demands peak throughput at lower `ef_search` thresholds, BF16 is an appealing choice. If your accuracy budget cannot afford a dip in recall, FP16 remains the more balanced 16-bit format.
 - **Always test on your own data:** Processor support for newer vector extensions (such as AVX-512 FP16 and AVX-512 BF16 on architectures like Sapphire Rapids, versus older processors with only baseline AVX-512) and the mathematical distribution of your embeddings will ultimately dictate the gains. Profile throughput, latency, and recall together before settling on production index configurations.
 - **If HNSW memory is your constraint:** at matched recall, SVS LeanVec served 1.5× to 2.6× the throughput of HNSW-FP16 in 37% to 40% less graph memory, and on Cohere the lead grew to over 4× at recall 0.98. To try it, build the k-NN plugin from source with `-Pknn.sandbox.enabled=true` on a snapshot core on an Intel host, start from the mapping above with `dimensions` at one quarter of your vector dimension and `knn.algo_param.index_thread_qty` at your vCPU count, and calibrate `search_window_size` to your recall target on your own data before comparing throughput (we needed 80 to 448 across three datasets).
