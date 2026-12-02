@@ -89,10 +89,10 @@ SVS is a sandbox tenant, so no released OpenSearch distribution contains it yet.
 
 Throughput is not comparable without matched recall, so we fix recall first: both engines are tuned to recall@100 = 0.95 ± 0.005 (k=100) against brute-force ground truth, on indexes merged to one segment per shard. The cluster is two `r8i.4xlarge` data nodes (16 vCPU, 128 GiB, Intel Xeon 6; 32 GiB heap) driven by one `m7i.16xlarge` OpenSearch Benchmark client. A second run agreed with every throughput number within 2.5%.
 
-| Engine | Build parameters | Query knob at recall 0.95 (Cohere / BioASQ / OpenAI) |
+| Engine | Build parameters | Query knob at recall 0.95 (Cohere/BioASQ/OpenAI) |
 |---|---|---|
-| HNSW-FP16 | Faiss HNSW, `m=32`, `ef_construction=100`, SQ fp16 encoder | `ef_search` 256 / 480 / 96 |
-| SVS LeanVec | `svs_vamana`, degree 64, `construction_window_size=100`, LeanVec 4×8 at D/4 | `search_window_size` 144 / 448 / 80 (buffer 1.5× the window) |
+| HNSW-FP16 | Faiss HNSW, `m=32`, `ef_construction=100`, SQ fp16 encoder | `ef_search` 256/480/96 |
+| SVS LeanVec | `svs_vamana`, degree 64, `construction_window_size=100`, LeanVec 4×8 at D/4 | `search_window_size` 144/448/80 (buffer 1.5× the window) |
 
 ![Bar charts comparing SVS LeanVec with HNSW-FP16 at recall@100 of 0.95: throughput is 2.6x, 1.6x, and 1.5x higher and graph memory per node is 37%, 38%, and 40% lower on the Cohere 768D, BioASQ 1024D, and OpenAI 1536D datasets](/assets/media/blog-images/2026-11-30-avx512-kernels-sandbox-intel-svs-knn/svs-vs-hnsw-matched-recall.png){:class="img-centered"}
 
@@ -100,23 +100,23 @@ Throughput is not comparable without matched recall, so we fix recall first: bot
 
 At the 0.95 operating point:
 
-| Workload | HNSW-FP16 QPS | SVS LeanVec QPS | SVS / HNSW | Graph memory per node |
+| Workload | HNSW-FP16 QPS | SVS LeanVec QPS | SVS/HNSW | Graph memory per node |
 |---|---|---|---|---|
 | Cohere 768D, 10M | 2,804 (recall 0.9513) | 7,194 (recall 0.9493) | 2.6× | 16.9 → 10.7 GiB (-37%) |
 | BioASQ 1024D, 10M | 2,126 (recall 0.9481) | 3,435 (recall 0.9541) | 1.6× | 21.7 → 13.4 GiB (-38%) |
 | OpenAI 1536D, 5M | 4,270 (recall 0.9517) | 6,413 (recall 0.9527) | 1.5× | 15.6 → 9.4 GiB (-40%) |
 
-| Latency at 200 clients, p50 / p99 (ms) | HNSW-FP16 | SVS LeanVec |
+| Latency at 200 clients, p50/p99 (ms) | HNSW-FP16 | SVS LeanVec |
 |---|---|---|
-| Cohere 768D, 10M | 66.5 / 118.1 | 20.3 / 68.9 |
-| BioASQ 1024D, 10M | 84.7 / 151.5 | 52.3 / 84.6 |
-| OpenAI 1536D, 5M | 38.6 / 86.7 | 19.5 / 86.6 |
+| Cohere 768D, 10M | 66.5/118.1 | 20.3/68.9 |
+| BioASQ 1024D, 10M | 84.7/151.5 | 52.3/84.6 |
+| OpenAI 1536D, 5M | 38.6/86.7 | 19.5/86.6 |
 
 At matched recall, SVS LeanVec delivered **1.5× to 2.6× the throughput of HNSW-FP16 with 37% to 40% less graph memory**, with p50 latency cut by 38% to 69% on every dataset and p99 cut by 42% on Cohere and 44% on BioASQ (equal on OpenAI). Divide throughput by graph memory per node and SVS served 2.5× to 4× as many queries per GiB as HNSW-FP16 at recall 0.95 (672 vs 166 on Cohere).
 
 On Cohere the lead grows with recall up to 0.98, because HNSW walks full-dimension FP16 vectors while SVS walks 4-bit reduced vectors and reranks from the 8-bit copy it already holds:
 
-| recall@100 (Cohere 768D, 10M) | HNSW-FP16 QPS | SVS LeanVec QPS | SVS / HNSW |
+| Recall@100 (Cohere 768D, 10M) | HNSW-FP16 QPS | SVS LeanVec QPS | SVS/HNSW |
 |---|---|---|---|
 | 0.90 | 4,355 | 8,431 | 1.9× |
 | 0.95 | 2,804 | 7,194 | 2.6× |
