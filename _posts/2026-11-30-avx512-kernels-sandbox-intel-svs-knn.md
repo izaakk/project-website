@@ -69,9 +69,9 @@ Until this year, every engine in OpenSearch k-NN (Faiss, Lucene, NMSLIB) was har
 
 That flag is one Gradle property, `-Pknn.sandbox.enabled=true`; with it, each tenant is bundled as its own jar with its own JNI library. The extension points themselves are part of every build and do nothing until an engine registers:
 
-- **Engine layer.** A tenant registers as a Java service and becomes an engine selectable by name in a mapping, with its capabilities declared as flags. A broken tenant is skipped with a warning, so one bad experimental jar cannot take a node down.
-- **JNI layer.** A tenant ships its own native library and handles the native index operations itself; the Faiss and NMSLIB paths are untouched. For SVS that library is `libopensearchknn_svs*.so`, built from an SVS-enabled Faiss.
-- **Query layer.** A tenant declares and validates its own query-time `method_parameters` (for SVS, `search_window_size` and `search_buffer_capacity`); nodes that do not understand one reject the query rather than dropping it.
+- **Engine layer**. A tenant registers as a Java service and becomes an engine selectable by name in a mapping, with its capabilities declared as flags. A broken tenant is skipped with a warning, so one bad experimental jar cannot take a node down.
+- **JNI layer**. A tenant ships its own native library and handles the native index operations itself; the Faiss and NMSLIB paths are untouched. For SVS that library is `libopensearchknn_svs*.so`, built from an SVS-enabled Faiss.
+- **Query layer**. A tenant declares and validates its own query-time `method_parameters` (for SVS, `search_window_size` and `search_buffer_capacity`); nodes that do not understand one reject the query rather than dropping it.
 
 A pure-Java fixture engine under `sandbox/common` exercises all three contracts in CI on every pull request and is the reference for the tenant walkthrough in `sandbox/README.md`.
 
@@ -129,11 +129,11 @@ This post covers search. Indexing throughput, build time and the memory a merge 
 
 ## Practical takeaways
 
-- **If you already use FP16 vectors:** You get a ~10% throughput boost on cosine similarity if your processor supports AVX-512 FP16.
-- **When evaluating FP16 vs. BF16:** BF16 is not an automatic replacement for FP16, but rather a specialized tool. If your vectors span broad dynamic ranges or your deployment demands peak throughput at lower `ef_search` thresholds, BF16 is an appealing choice. If your accuracy budget cannot afford a dip in recall, FP16 remains the more balanced 16-bit format.
-- **Always test on your own data:** Processor support for newer vector extensions (such as AVX-512 FP16 and AVX-512 BF16 on architectures like Sapphire Rapids, versus older processors with only baseline AVX-512) and the mathematical distribution of your embeddings will ultimately dictate the gains. Profile throughput, latency, and recall together before settling on production index configurations.
-- **If HNSW memory is your constraint:** at matched recall, SVS LeanVec served 1.5× to 2.6× the throughput of HNSW-FP16 in 37% to 40% less graph memory, and on Cohere the lead grew to over 4× at recall 0.98. To try it, build the k-NN plugin from source with `-Pknn.sandbox.enabled=true` on a snapshot core on an Intel host, start with `dimensions` at one quarter of your vector dimension and `knn.algo_param.index_thread_qty` at your vCPU count, and calibrate `search_window_size` to your recall target on your own data before comparing throughput (we needed 80 to 448 across three datasets).
-- **If you have an engine idea of your own:** `sandbox/README.md` walks through the anatomy of a tenant, and the fixture engine under `sandbox/common` is a complete working example you can copy.
+- **If you already use FP16 vectors**: You get a ~10% throughput boost on cosine similarity if your processor supports AVX-512 FP16.
+- **When evaluating FP16 vs. BF16**: BF16 is not an automatic replacement for FP16, but rather a specialized tool. If your vectors span broad dynamic ranges or your deployment demands peak throughput at lower `ef_search` thresholds, BF16 is an appealing choice. If your accuracy budget cannot afford a dip in recall, FP16 remains the more balanced 16-bit format.
+- **Always test on your own data**: Processor support for newer vector extensions (such as AVX-512 FP16 and AVX-512 BF16 on architectures like Sapphire Rapids, versus older processors with only baseline AVX-512) and the mathematical distribution of your embeddings will ultimately dictate the gains. Profile throughput, latency, and recall together before settling on production index configurations.
+- **If HNSW memory is your constraint**: At matched recall, SVS LeanVec served 1.5× to 2.6× the throughput of HNSW-FP16 in 37% to 40% less graph memory, and on Cohere the lead grew to over 4× at recall 0.98. To try it, build the k-NN plugin from source with `-Pknn.sandbox.enabled=true` on a snapshot core on an Intel host, start with `dimensions` at one quarter of your vector dimension and `knn.algo_param.index_thread_qty` at your vCPU count, and calibrate `search_window_size` to your recall target on your own data before comparing throughput (we needed 80 to 448 across three datasets).
+- **If you have an engine idea of your own**: `sandbox/README.md` walks through the anatomy of a tenant, and the fixture engine under `sandbox/common` is a complete working example you can copy.
 
 ## Acknowledgments
 
