@@ -87,7 +87,7 @@ SVS is a sandbox tenant, so no released OpenSearch distribution contains it yet.
 
 ## Measuring SVS against HNSW at matched recall
 
-Throughput is not comparable without matched recall, so we fix recall first: both engines are tuned to recall@100 = 0.95 ± 0.005 (k=100) against brute-force ground truth, on indexes merged to one segment per shard. The cluster is two `r8i.4xlarge` data nodes (16 vCPU, 128 GiB, Intel Xeon 6; 32 GiB heap) driven by one `m7i.16xlarge` OpenSearch Benchmark client. A second run agreed with every throughput number within 2.5%.
+Throughput is not comparable without matched recall, so we fix recall first: both engines are tuned to recall@100 = 0.95 ± 0.005 against brute-force ground truth, on indexes merged to one segment per shard. The cluster is two `r8i.4xlarge` data nodes (16 vCPU, 128 GiB, Intel Xeon 6; 32 GiB heap) driven by one `m7i.16xlarge` OpenSearch Benchmark client. A second run agreed with every throughput number within 2.5%.
 
 | Engine | Build parameters | Query knob at recall 0.95 (Cohere/BioASQ/OpenAI) |
 |---|---|---|
